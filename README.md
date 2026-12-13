@@ -321,8 +321,8 @@ The implementation relies entirely on the C++ standard library and does not requ
 Clone the repository:
 
 ```bash
-git clone <repository-url>
-cd West-Nile-Virus-Simulation
+git clone https://github.com/YuriyHolovchak/WestNileVirusSimulation
+cd WestNileVirusSimulation
 ```
 
 Compile the source code:
