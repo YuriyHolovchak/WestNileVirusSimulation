@@ -158,4 +158,216 @@ $$
 The solution is then updated according to:
 
 $$
-y_{n+1}
+y_{n+1} = y_n+\frac{h}{6}(k_1+2k_2+2k_3+k_4)
+$$
+
+where $h$ represents the integration time step.
+
+The method is implemented in the `rk4Step()` function, while the system derivatives are calculated in `derivatives()`.
+
+The default simulation uses:
+
+- **Time step:** 0.005 days.
+- **Simulation duration:** 400 days.
+- **Number of time steps:** 80,000.
+
+## 3. Initial Conditions and Simulation Parameters
+
+The default single-town simulation starts with the following population distribution:
+
+| Compartment | Initial population |
+|---|---:|
+| Susceptible humans | 10,000 |
+| Exposed humans | 0 |
+| Infected humans | 100 |
+| Hospitalized humans | 0 |
+| Recovered humans | 0 |
+| Susceptible birds | 900 |
+| Infected birds | 100 |
+| Susceptible mosquitoes | 100,000 |
+| Infected mosquitoes | 1,000 |
+
+The default parameter values configured in `main()` are:
+
+| Parameter | Value |
+|---|---:|
+| $\pi_h$ | 30 |
+| $\pi_b$ | 1,000 |
+| $\pi_m$ | 22,000 |
+| $\mu_h$ | $1/(70 \times 365)$ |
+| $\mu_b$ | $1/1000$ |
+| $\mu_m$ (intended value) | $1/14$ |
+| $q$ | 0 |
+| $c$ | 0 |
+| $b_1$ | 0.09 |
+| $b_2$ | 0.09 (with default protection settings) |
+| $\beta_1$ | 0.16 |
+| $\beta_2$ | 0.88 |
+| $\beta_3$ | 0.88 |
+| $d_b$ | $5 \times 10^{-5}$ |
+| $d_h$ | $5 \times 10^{-7}$ |
+| $\alpha$ | $1/14$ |
+| $\delta$ | $1/14$ |
+| $\tau$ | $1/14$ |
+
+The rates are configured with a time scale measured in days.
+
+## 4. Spatial Extension: Multiple Towns
+
+In addition to the single-town simulation, the source code includes an implementation for simulating virus transmission across a two-dimensional grid of towns.
+
+The example configuration uses a 3 × 3 grid. Initially, all towns receive a population distribution without infected individuals. The town at position `(2, 2)` is then assigned the infected initial state used in the single-town simulation.
+
+### Gaussian distance-dependent redistribution
+
+The spatial model uses the Euclidean distance between two grid locations:
+
+$$
+d = \sqrt{(i-k)^2+(j-l)^2}
+$$
+
+The redistribution factor is calculated using a Gaussian function:
+
+$$
+w(d) = \exp\left(-\frac{d^2}{\sigma^2}\right)
+$$
+
+where:
+
+- $d$ is the distance between two towns.
+- $\sigma$ controls the influence of distance on redistribution.
+- $w(d)$ determines the fraction of infected mosquitoes transferred between two locations.
+
+The `spreadInfection()` function uses this factor to redistribute infected mosquitoes between towns.
+
+The implementation updates town populations sequentially, transferring infected mosquitoes from one town to another during the grid iteration.
+
+The spatial simulation is optional and is commented out in the default configuration of `main()`.
+
+## 5. Output and Data Export
+
+The program exports simulation data into text files that can be used for further analysis and visualization.
+
+### Single-town simulation
+
+The default configuration generates:
+
+`WestNileData.txt`
+
+The file contains the evolution of all nine population compartments over time, including:
+
+- Human population compartments.
+- Susceptible and infected bird populations.
+- Susceptible and infected mosquito populations.
+
+Each row contains the simulation time followed by the corresponding population values.
+
+### Spatial simulation
+
+When the spatial simulation block is enabled, two additional files are configured for output:
+
+- `TownGridData.txt` – Stores the infected mosquito percentages for each town at each simulation step.
+- `TownGridDataMATLAB.txt` – Exports the time and infected mosquito percentages in a format suitable for further processing in MATLAB.
+
+The infected mosquito percentage is calculated as:
+
+$$
+P_m = \frac{I_m}{S_m+I_m}
+$$
+
+These files are generated only when the spatial simulation block is enabled.
+
+No plots or precomputed simulation results are included in this repository. The exported data can be used to produce visualizations using external tools.
+
+## 6. Implementation Details
+
+The project is implemented in C++ using an object-oriented approach.
+
+The main components are:
+
+**`Town` class**
+
+Represents an individual town and stores its nine population compartments, epidemiological parameters, and simulation time.
+
+**`derivatives()`**
+
+Calculates the derivatives of all nine population compartments according to the mathematical model.
+
+**`rk4Step()`**
+
+Performs one fourth-order Runge–Kutta integration step.
+
+**`step()`**
+
+Updates the town's population state and advances simulation time.
+
+**`run()`**
+
+Executes the single-town simulation and exports the results to `WestNileData.txt`.
+
+**`spreadInfection()`**
+
+Implements distance-dependent redistribution of infected mosquitoes between towns in the spatial extension.
+
+The implementation relies entirely on the C++ standard library and does not require external dependencies.
+
+## 7. Requirements
+
+- C++ compiler supporting C++11 or later.
+- Standard C++ library.
+
+## 8. Compilation and Execution
+
+Clone the repository:
+
+```bash
+git clone <repository-url>
+cd West-Nile-Virus-Simulation
+```
+
+Compile the source code:
+
+```bash
+g++ -std=c++11 -O2 -Wall -Wextra -pedantic WestNileVirus.cpp -o wnv_simulation
+```
+
+Run the executable:
+
+**Linux / macOS:**
+
+```bash
+./wnv_simulation
+```
+
+**Windows (PowerShell):**
+
+```powershell
+.\wnv_simulation.exe
+```
+
+The default simulation generates `WestNileData.txt` in the current working directory.
+
+## 9. Current Implementation Notes
+
+The following details should be considered when interpreting or extending the implementation:
+
+- The single-town simulation is enabled by default; the spatial simulation is optional.
+- The current spatial redistribution updates populations in place, making the result dependent on iteration order. The Gaussian weights are not normalized into a probability distribution.
+- The default spatial parameter is $\sigma=10000$. Given the small 3 × 3 grid, this makes the Gaussian weights very close to one across the grid, so distance has little influence on the transfer factor.
+- The protection factor $(1-cq)$ appears both in the initialization of $b_2$ and in the human infection equations. With nonzero protection settings, it is therefore applied twice.
+- The `mu_m` parameter is configured as $1/14$ in `main()`, but it is omitted from the `Town` constructor initialization lists. Consequently, the mosquito natural mortality term uses an uninitialized value in the current source. This must be corrected before interpreting simulation output as scientifically meaningful.
+- The exposed human compartment is named `AsyHumans` in the current output header, although its mathematical role in the equations is the exposed compartment $E_h$.
+
+## 10. References
+
+1. C. Bowman, A. B. Gumel, P. van den Driessche, J. Wu, and H. Zhu, "A mathematical model for assessing control strategies against West Nile virus," *Bulletin of Mathematical Biology*, vol. 67, pp. 1107–1133, 2005.
+
+   https://doi.org/10.1016/j.bulm.2005.01.002
+
+2. E. Cheever, "Fourth Order Runge-Kutta," *Linear Physical Systems Analysis*, Swarthmore College.
+
+   https://lpsa.swarthmore.edu/NumInt/NumIntFourth.html
+
+---
+
+**Technologies and concepts:** C++ | Object-Oriented Programming | Mathematical Modeling | Ordinary Differential Equations | Numerical Integration | Fourth-Order Runge–Kutta | Epidemiological Modeling | Spatial Simulation | Scientific Computing
